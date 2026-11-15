@@ -155,7 +155,7 @@ export default function ShopPage() {
               {
                 name: 'Pickle Ball',
                 href: '/pickle-ball',
-                image: 'https://lightslategrey-monkey-361905.hostingersite.com/wp-content/uploads/2026/10/proase-pickle-pro-white-black-8.webp',
+                image: 'https://upload.wikimedia.org/wikipedia/commons/c/ca/Pickleball_balls_and_paddles.jpg',
                 tag: 'Paddles & Court Gear',
               },
               {
