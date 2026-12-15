@@ -13,7 +13,9 @@ interface ShiprocketWebhookPayload {
 }
 
 export async function POST(request: NextRequest) {
-  const token = request.nextUrl.searchParams.get('token') || ''
+  // Shiprocket's webhook form sends the token as an x-api-key header;
+  // ?token= is kept as a fallback.
+  const token = request.headers.get('x-api-key') || request.nextUrl.searchParams.get('token') || ''
   const secret = process.env.SHIPROCKET_WEBHOOK_TOKEN
   if (!secret || token !== secret) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
