@@ -93,9 +93,9 @@ function cm(value: string | number | null | undefined): number {
 export function computeParcel(
   items: { quantity: number; weightKg: number; dimensions?: ProductDimensions | null }[]
 ): ParcelSpec {
-  const fallbackL = Number(process.env.SHIPROCKET_PARCEL_LENGTH) || 70
-  const fallbackB = Number(process.env.SHIPROCKET_PARCEL_BREADTH) || 10
-  const fallbackH = Number(process.env.SHIPROCKET_PARCEL_HEIGHT) || 10
+  const fallbackL = Number(process.env.SHIPROCKET_PARCEL_LENGTH) || 75
+  const fallbackB = Number(process.env.SHIPROCKET_PARCEL_BREADTH) || 27.5
+  const fallbackH = Number(process.env.SHIPROCKET_PARCEL_HEIGHT) || 5
 
   let length = 0
   let breadth = 0

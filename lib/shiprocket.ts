@@ -7,9 +7,9 @@ const PICKUP_LOCATION = process.env.SHIPROCKET_PICKUP_LOCATION || 'Primary'
 const CHANNEL_ID = process.env.SHIPROCKET_CHANNEL_ID
 
 // Default parcel dimensions (cm) — tuned for badminton rackets.
-const PARCEL_LENGTH = Number(process.env.SHIPROCKET_PARCEL_LENGTH) || 70
-const PARCEL_BREADTH = Number(process.env.SHIPROCKET_PARCEL_BREADTH) || 10
-const PARCEL_HEIGHT = Number(process.env.SHIPROCKET_PARCEL_HEIGHT) || 10
+const PARCEL_LENGTH = Number(process.env.SHIPROCKET_PARCEL_LENGTH) || 75
+const PARCEL_BREADTH = Number(process.env.SHIPROCKET_PARCEL_BREADTH) || 27.5
+const PARCEL_HEIGHT = Number(process.env.SHIPROCKET_PARCEL_HEIGHT) || 5
 const DEFAULT_WEIGHT_KG = 0.5
 
 let cachedToken: { token: string; expiresAt: number } | null = null
