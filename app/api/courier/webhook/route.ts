@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { getOrders, updateOrder } from '@/lib/woocommerce'
+import { getOrderById, getOrders, updateOrder } from '@/lib/woocommerce'
 
 // Shiprocket pushes AWB status updates here. Configure the webhook URL in
 // Shiprocket → Settings → Webhooks with ?token= matching
@@ -26,7 +26,9 @@ export async function POST(request: NextRequest) {
     const awb = String(payload.awb || '')
     const statusId = Number(payload.current_status_id)
     if (!awb || !Number.isFinite(statusId)) {
-      return NextResponse.json({ error: 'Missing AWB or status' }, { status: 400 })
+      // Acknowledge malformed/sample payloads — Shiprocket's panel test
+      // treats non-2xx as an unreachable endpoint.
+      return NextResponse.json({ received: true, ignored: 'invalid-payload' })
     }
 
     // Shiprocket echoes the order id we passed ("WC-<id>") — but fall back to
@@ -44,7 +46,13 @@ export async function POST(request: NextRequest) {
       wooOrderId = match?.id || 0
     }
     if (!wooOrderId) {
-      return NextResponse.json({ error: 'Unrecognised order_id' }, { status: 400 })
+      // Test payloads and updates for shipments we didn't create — ack and skip.
+      return NextResponse.json({ received: true, ignored: 'unknown-order' })
+    }
+
+    const order = await getOrderById(wooOrderId)
+    if (!order) {
+      return NextResponse.json({ received: true, ignored: 'unknown-order' })
     }
 
     const statusLabel = String(payload.current_status || '').trim()
