@@ -8,6 +8,8 @@ interface ShiprocketWebhookPayload {
   awb?: string
   current_status?: string
   current_status_id?: number | string
+  shipment_status?: string
+  shipment_status_id?: number | string
   order_id?: string // "WC-<woo order id>"
   etd?: string
 }
@@ -24,7 +26,9 @@ export async function POST(request: NextRequest) {
   try {
     const payload = (await request.json()) as ShiprocketWebhookPayload
     const awb = String(payload.awb || '')
-    const statusId = Number(payload.current_status_id)
+    // shipment_status_id is the overall shipment code (7 delivered, 8
+    // cancelled...); current_status_id is the individual scan event code.
+    const statusId = Number(payload.shipment_status_id ?? payload.current_status_id)
     if (!awb || !Number.isFinite(statusId)) {
       // Acknowledge malformed/sample payloads — Shiprocket's panel test
       // treats non-2xx as an unreachable endpoint.
@@ -55,7 +59,7 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ received: true, ignored: 'unknown-order' })
     }
 
-    const statusLabel = String(payload.current_status || '').trim()
+    const statusLabel = String(payload.shipment_status || payload.current_status || '').trim()
     const metaData = [
       { key: 'tracking_number', value: awb },
       { key: 'delivery_status', value: statusLabel },

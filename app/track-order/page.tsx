@@ -64,7 +64,7 @@ function getActiveStep(order: OrderResult) {
     if (status === 'completed') return { active: 1, completed: [0, 1], cancelled: false }
     return { active: 0, completed: [], cancelled: false }
   }
-  if (delivery.includes('rto') || delivery === 'cancelled') return { active: -1, completed: [], cancelled: true }
+  if (delivery.includes('rto') || delivery.includes('cancel')) return { active: -1, completed: [], cancelled: true }
   if (status === 'completed' || delivery === 'delivered') return { active: 3, completed: [0, 1, 2, 3], cancelled: false }
   if (status.replace(/-/g, ' ') === 'out for delivery' || delivery === 'out for delivery' || delivery === 'out_for_delivery') return { active: 2, completed: [0, 1], cancelled: false }
   if (status === 'shipped' || status === 'wc-shipped' || ['shipped', 'in transit', 'reached destination hub', 'pickup scheduled', 'picked up'].includes(delivery)) return { active: 1, completed: [0], cancelled: false }
