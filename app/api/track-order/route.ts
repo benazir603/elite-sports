@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { auth } from '@/auth'
 import { getOrderById } from '@/lib/woocommerce'
-import { shiprocketEnabled, trackShipmentByAwb } from '@/lib/shiprocket'
+import { shiprocketEnabled, trackShipmentByAwb, SHIPROCKET_WEBHOOK_STATUSES } from '@/lib/shiprocket'
 
 export async function GET(request: NextRequest) {
   try {
@@ -43,7 +43,10 @@ export async function GET(request: NextRequest) {
       line_items: order.line_items,
       tracking_number: awb,
       courier: String(meta.courier || ''),
-      delivery_status: String(live?.status || meta.delivery_status || ''),
+      delivery_status: (() => {
+        const raw = String(live?.status || meta.delivery_status || '')
+        return /^\d+$/.test(raw) ? SHIPROCKET_WEBHOOK_STATUSES[Number(raw)] || raw : raw
+      })(),
       delivery_eta: live?.eta || '',
       tracking_scans: live?.scans || [],
       fulfilment,

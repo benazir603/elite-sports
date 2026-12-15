@@ -52,7 +52,12 @@ function getTrackingUrl(courier: string, trackingNumber: string) {
   if (c.includes('fedex')) return `https://www.fedex.com/fedextrack/?trknbr=${encodeURIComponent(trackingNumber)}`
   if (c.includes('dhl')) return `https://www.dhl.com/en/express/tracking.html?AWB=${encodeURIComponent(trackingNumber)}`
   if (c.includes('india post') || c.includes('speed post')) return 'https://www.indiapost.gov.in/_layouts/15/dop.portal.tracking/trackconsignment.aspx'
-  return '#'
+  if (c.includes('xpressbees')) return `https://www.xpressbees.com/track?isawb=1&trackid=${encodeURIComponent(trackingNumber)}`
+  if (c.includes('ecom')) return `https://ecomexpress.in/tracking/?awb_field=${encodeURIComponent(trackingNumber)}`
+  if (c.includes('ekart')) return `https://ekartlogistics.com/track/${encodeURIComponent(trackingNumber)}`
+  if (c.includes('shadowfax')) return `https://tracker.shadowfax.in/?awb=${encodeURIComponent(trackingNumber)}`
+  // Shiprocket's public tracking page works for every AWB we book.
+  return `https://shiprocket.co/tracking/${encodeURIComponent(trackingNumber)}`
 }
 
 function getActiveStep(order: OrderResult) {
