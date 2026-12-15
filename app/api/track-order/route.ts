@@ -37,13 +37,13 @@ export async function GET(request: NextRequest) {
 
     return NextResponse.json({
       id: order.id,
-      status: order.status,
-      total: order.total,
+      status: String(order.status || ''),
+      total: String(order.total || '0'),
       date_created: order.date_created,
       line_items: order.line_items,
       tracking_number: awb,
-      courier: meta.courier || '',
-      delivery_status: live?.status || meta.delivery_status || '',
+      courier: String(meta.courier || ''),
+      delivery_status: String(live?.status || meta.delivery_status || ''),
       delivery_eta: live?.eta || '',
       tracking_scans: live?.scans || [],
       fulfilment,

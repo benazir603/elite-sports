@@ -56,8 +56,8 @@ function getTrackingUrl(courier: string, trackingNumber: string) {
 }
 
 function getActiveStep(order: OrderResult) {
-  const status = order.status.toLowerCase()
-  const delivery = order.delivery_status.toLowerCase()
+  const status = String(order.status || '').toLowerCase()
+  const delivery = String(order.delivery_status || '').toLowerCase()
 
   if (['cancelled', 'failed', 'refunded'].includes(status)) return { active: -1, completed: [], cancelled: true }
   if (order.fulfilment === 'pickup') {
