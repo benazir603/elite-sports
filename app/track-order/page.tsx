@@ -31,6 +31,8 @@ interface OrderResult {
   tracking_number: string
   courier: string
   delivery_status: string
+  delivery_eta: string
+  tracking_scans: { date: string; status: string; location: string }[]
   fulfilment: string
   shipping?: ShippingAddress
 }
@@ -62,9 +64,10 @@ function getActiveStep(order: OrderResult) {
     if (status === 'completed') return { active: 1, completed: [0, 1], cancelled: false }
     return { active: 0, completed: [], cancelled: false }
   }
+  if (delivery.includes('rto') || delivery === 'cancelled') return { active: -1, completed: [], cancelled: true }
   if (status === 'completed' || delivery === 'delivered') return { active: 3, completed: [0, 1, 2, 3], cancelled: false }
-  if (status === 'out-for-delivery' || status === 'out_for_delivery' || delivery === 'out_for_delivery') return { active: 2, completed: [0, 1], cancelled: false }
-  if (status === 'shipped' || status === 'wc-shipped' || delivery === 'shipped') return { active: 1, completed: [0], cancelled: false }
+  if (status.replace(/-/g, ' ') === 'out for delivery' || delivery === 'out for delivery' || delivery === 'out_for_delivery') return { active: 2, completed: [0, 1], cancelled: false }
+  if (status === 'shipped' || status === 'wc-shipped' || ['shipped', 'in transit', 'reached destination hub', 'pickup scheduled', 'picked up'].includes(delivery)) return { active: 1, completed: [0], cancelled: false }
   return { active: 0, completed: [], cancelled: false }
 }
 
@@ -315,7 +318,32 @@ function TrackOrderPage() {
                           <p className="font-semibold text-gray-900">{order.tracking_number}</p>
                         </div>
                       )}
+                      {order.delivery_status && (
+                        <div>
+                          <span className="text-gray-500">Status</span>
+                          <p className="font-semibold text-gray-900">{order.delivery_status}</p>
+                        </div>
+                      )}
+                      {order.delivery_eta && (
+                        <div>
+                          <span className="text-gray-500">Expected Delivery</span>
+                          <p className="font-semibold text-gray-900">{new Date(order.delivery_eta).toLocaleDateString()}</p>
+                        </div>
+                      )}
                     </div>
+                    {order.tracking_scans?.length > 0 && (
+                      <ul className="mb-4 space-y-2 text-sm">
+                        {order.tracking_scans.map((scan, i) => (
+                          <li key={i} className="flex gap-3 text-gray-600">
+                            <span className="w-32 shrink-0 text-gray-400">{scan.date}</span>
+                            <span>
+                              <span className="font-semibold text-gray-900">{scan.status}</span>
+                              {scan.location ? ` — ${scan.location}` : ''}
+                            </span>
+                          </li>
+                        ))}
+                      </ul>
+                    )}
                     {order.tracking_number && (
                       <a
                         href={getTrackingUrl(order.courier, order.tracking_number)}

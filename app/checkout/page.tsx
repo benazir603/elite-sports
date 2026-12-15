@@ -23,7 +23,8 @@ export default function CheckoutPage() {
   const [error, setError] = useState('')
   const [savedCustomer, setSavedCustomer] = useState<any>(null)
   const [fulfilment, setFulfilment] = useState<'delivery' | 'pickup'>('delivery')
-  const [shippingQuote, setShippingQuote] = useState<{ charge: number; courier: number; packaging: number; zoneLabel: string } | null>(null)
+  const [shippingQuote, setShippingQuote] = useState<{ charge: number; courier: number; packaging: number; zoneLabel: string; courierName?: string; etaDays?: string } | null>(null)
+  const [paymentMethod, setPaymentMethod] = useState<'razorpay' | 'cod'>('razorpay')
   const { data: session, status } = useSession()
   const checkoutTracked = useRef(false)
 
@@ -43,13 +44,13 @@ export default function CheckoutPage() {
       fetch('/api/shipping-quote', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ cart, state: form.state, postcode: form.postcode }),
+        body: JSON.stringify({ cart, state: form.state, postcode: form.postcode, paymentMethod }),
         signal: controller.signal,
       })
         .then((res) => res.json())
         .then((data) => {
           if (typeof data?.charge === 'number') {
-            setShippingQuote({ charge: data.charge, courier: data.courier ?? data.charge, packaging: data.packaging ?? 0, zoneLabel: data.zoneLabel })
+            setShippingQuote({ charge: data.charge, courier: data.courier ?? data.charge, packaging: data.packaging ?? 0, zoneLabel: data.zoneLabel, courierName: data.courierName, etaDays: data.etaDays })
           } else {
             setShippingQuote(null)
           }
@@ -60,7 +61,7 @@ export default function CheckoutPage() {
       controller.abort()
       clearTimeout(timer)
     }
-  }, [fulfilment, cart, form.state, form.postcode])
+  }, [fulfilment, cart, form.state, form.postcode, paymentMethod])
 
   function changeFulfilment(method: 'delivery' | 'pickup') {
     setFulfilment(method)
@@ -147,12 +148,17 @@ export default function CheckoutPage() {
       const res = await fetch('/api/order', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ cart, customer: form, fulfilment }),
+        body: JSON.stringify({ cart, customer: form, fulfilment, paymentMethod }),
       })
       const data = await res.json()
       if (!res.ok) {
         if (res.status === 409) await refreshStock()
         throw new Error(data.error || 'Order failed')
+      }
+      if (data.cod) {
+        clearCart()
+        window.location.href = `/order-success?orderId=${data.orderId}`
+        return
       }
       await openRazorpayCheckout(data)
     } catch (err: any) {
@@ -434,13 +440,48 @@ export default function CheckoutPage() {
                   </div>
                 </>
               )}
+              {fulfilment === 'delivery' && (
+                <fieldset className="pt-2">
+                  <legend className="text-xs font-bold uppercase tracking-wide text-gray-500 mb-2">Payment method</legend>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <label className={`flex items-start gap-3 rounded-lg border p-3 cursor-pointer transition ${paymentMethod === 'razorpay' ? 'border-red-600 bg-red-50 ring-1 ring-red-200' : 'border-gray-300 bg-white hover:border-red-500'}`}>
+                      <input
+                        type="radio"
+                        name="checkout-payment"
+                        value="razorpay"
+                        checked={paymentMethod === 'razorpay'}
+                        onChange={() => setPaymentMethod('razorpay')}
+                        className="mt-0.5 accent-red-600"
+                      />
+                      <span>
+                        <span className="block text-sm font-semibold text-gray-900">Pay Online</span>
+                        <span className="block text-xs text-gray-500 mt-0.5">Cards, UPI, NetBanking via Razorpay</span>
+                      </span>
+                    </label>
+                    <label className={`flex items-start gap-3 rounded-lg border p-3 cursor-pointer transition ${paymentMethod === 'cod' ? 'border-red-600 bg-red-50 ring-1 ring-red-200' : 'border-gray-300 bg-white hover:border-red-500'}`}>
+                      <input
+                        type="radio"
+                        name="checkout-payment"
+                        value="cod"
+                        checked={paymentMethod === 'cod'}
+                        onChange={() => setPaymentMethod('cod')}
+                        className="mt-0.5 accent-red-600"
+                      />
+                      <span>
+                        <span className="block text-sm font-semibold text-gray-900">Cash on Delivery</span>
+                        <span className="block text-xs text-gray-500 mt-0.5">Pay the courier when your order arrives</span>
+                      </span>
+                    </label>
+                  </div>
+                </fieldset>
+              )}
               {error && <p className="text-red-600 text-sm font-semibold">{error}</p>}
               <button
                 type="submit"
                 disabled={loading || cart.length === 0}
                 className="w-full bg-black hover:bg-red-600 text-white font-bold py-3 rounded-full transition disabled:opacity-50"
               >
-                {loading ? 'Placing order...' : 'Proceed to Payment'}
+                {loading ? 'Placing order...' : paymentMethod === 'cod' && fulfilment === 'delivery' ? 'Place Order (Pay on Delivery)' : 'Proceed to Payment'}
               </button>
             </form>
           </div>
@@ -488,6 +529,8 @@ export default function CheckoutPage() {
                   {fulfilment === 'delivery' && shippingQuote && (
                     <p className="text-xs text-gray-400 text-right">
                       Courier {formatMoney(shippingQuote.courier)} + Packaging {formatMoney(shippingQuote.packaging)}
+                      {shippingQuote.courierName ? ` · ${shippingQuote.courierName}` : ''}
+                      {shippingQuote.etaDays ? ` · ~${shippingQuote.etaDays} day${shippingQuote.etaDays === '1' ? '' : 's'}` : ''}
                     </p>
                   )}
                   <div className="flex justify-between text-lg font-black pt-1">

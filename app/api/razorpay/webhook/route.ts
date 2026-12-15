@@ -1,6 +1,7 @@
-import { NextRequest, NextResponse } from 'next/server'
+import { after, NextRequest, NextResponse } from 'next/server'
 import { getOrderById, updateOrder } from '@/lib/woocommerce'
 import { getRazorpayOrder, getRazorpayPayment, verifyRazorpayWebhook } from '@/lib/razorpay'
+import { createShipmentForOrder } from '@/lib/shiprocket'
 
 interface RazorpayWebhook {
   event?: string
@@ -74,6 +75,13 @@ export async function POST(request: NextRequest) {
           { key: '_razorpay_order_id', value: razorpayOrderId },
           { key: '_razorpay_payment_id', value: paymentId },
         ],
+      })
+      after(async () => {
+        try {
+          await createShipmentForOrder(order.id)
+        } catch (error) {
+          console.error(`Shiprocket shipment failed for order ${order.id}:`, error)
+        }
       })
     }
 

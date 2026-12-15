@@ -389,8 +389,8 @@ export interface WooCommerceOrder {
   status: string
   total: string
   date_created: string
-  line_items: { name: string; quantity: number; total: string }[]
-  billing?: { email: string; first_name?: string; last_name?: string; phone?: string }
+  line_items: { name: string; quantity: number; total: string; sku?: string; product_id?: number; variation_id?: number }[]
+  billing?: { email: string; first_name?: string; last_name?: string; phone?: string; address_1?: string; address_2?: string; city?: string; state?: string; postcode?: string; country?: string }
   shipping?: { first_name?: string; last_name?: string; address_1?: string; address_2?: string; city?: string; state?: string; postcode?: string; country?: string }
   meta_data?: { id?: number; key: string; value: string }[]
 }

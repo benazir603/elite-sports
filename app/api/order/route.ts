@@ -1,11 +1,12 @@
 import crypto from 'node:crypto'
-import { NextRequest, NextResponse } from 'next/server'
+import { after, NextRequest, NextResponse } from 'next/server'
 import { auth } from '@/auth'
 import { createOrder, createCustomer, findCustomerByEmail, getProductById, getProductVariation, updateOrder, sanitizeWooUsername } from '@/lib/woocommerce'
 import { fetchStock, releaseReservation, releaseStaleReservations } from '@/lib/inventory'
 import { resolveStock, stockMessage } from '@/lib/stock'
 import { createRazorpayOrder } from '@/lib/razorpay'
-import { calculateShipping, getShippingZone, itemWeightKg, ZONE_LABELS } from '@/lib/shipping'
+import { createShipmentForOrder } from '@/lib/shiprocket'
+import { getDeliveryCharge, getShippingZone, itemWeightKg, ZONE_LABELS } from '@/lib/shipping'
 
 const MAX_CART_ITEMS = 50
 const MAX_QUANTITY = 20
@@ -94,6 +95,8 @@ export async function POST(request: NextRequest) {
     void releaseStaleReservations()
     const body = await request.json()
     const isPickup = body.fulfilment === 'pickup'
+    // COD is only meaningful for home delivery; pickup orders always pay online.
+    const isCod = body.paymentMethod === 'cod' && !isPickup
     const cart = parseCart(body.cart)
     const customer = parseCustomer(body.customer, sessionEmail, isPickup)
     if (!cart) {
@@ -166,15 +169,17 @@ export async function POST(request: NextRequest) {
       0
     )
     const shippingZone = getShippingZone(customer.state, customer.postcode)
-    const shippingCharge = isPickup ? 0 : calculateShipping().total
+    const deliveryCharge = isPickup ? null : await getDeliveryCharge(customer.postcode, totalWeightKg, isCod)
+    const shippingCharge = deliveryCharge?.total ?? 0
 
     // 'on-hold' makes WooCommerce decrement stock immediately — that is the
     // reservation. It is released by 'cancelled'/'failed' if payment never completes.
+    // COD goes straight to 'processing' — no payment gateway involved.
     const order = await createOrder({
-      payment_method: 'razorpay',
-      payment_method_title: 'Razorpay (Cards / UPI / NetBanking)',
+      payment_method: isCod ? 'cod' : 'razorpay',
+      payment_method_title: isCod ? 'Cash on Delivery' : 'Razorpay (Cards / UPI / NetBanking)',
       set_paid: false,
-      status: 'on-hold',
+      status: isCod ? 'processing' : 'on-hold',
       customer_id: customerId,
       billing: { ...address, email: sessionEmail, phone: customer.phone },
       ...(isPickup
@@ -183,7 +188,7 @@ export async function POST(request: NextRequest) {
             shipping: address,
             shipping_lines: [{
               method_id: 'flat_rate',
-              method_title: `Courier + Packaging — ${ZONE_LABELS[shippingZone]}`,
+              method_title: `Courier + Packaging — ${deliveryCharge?.courierName ? `${deliveryCharge.courierName} via ` : ''}${ZONE_LABELS[shippingZone]}`,
               total: shippingCharge.toFixed(2),
             }],
           }),
@@ -191,6 +196,7 @@ export async function POST(request: NextRequest) {
       meta_data: [
         { key: '_elite_payment_owner', value: sessionEmail },
         { key: '_elite_fulfilment', value: isPickup ? 'pickup' : 'delivery' },
+        { key: '_elite_payment_method', value: isCod ? 'cod' : 'razorpay' },
         ...(isPickup ? [] : [
           { key: '_elite_shipping_zone', value: shippingZone },
           { key: '_elite_shipping_weight_kg', value: totalWeightKg.toFixed(3) },
@@ -213,6 +219,24 @@ export async function POST(request: NextRequest) {
     const orderTotal = Number(order.total)
     if (!Number.isFinite(orderTotal) || orderTotal <= 0) {
       throw new Error('WooCommerce returned an invalid order total')
+    }
+
+    if (isCod) {
+      // No payment gateway — the order is confirmed as soon as it's created.
+      after(async () => {
+        try {
+          await createShipmentForOrder(order.id)
+        } catch (error) {
+          console.error(`Shiprocket shipment failed for COD order ${order.id}:`, error)
+        }
+      })
+      return NextResponse.json({
+        success: true,
+        cod: true,
+        orderId: order.id,
+        shippingCharge,
+        shippingZone: isPickup ? undefined : shippingZone,
+      })
     }
 
     const razorpayOrder = await createRazorpayOrder({

@@ -1,7 +1,8 @@
-import { NextRequest, NextResponse } from 'next/server'
+import { after, NextRequest, NextResponse } from 'next/server'
 import { auth } from '@/auth'
 import { getOrderById, updateOrder } from '@/lib/woocommerce'
 import { getRazorpayPayment, verifyRazorpayPayment } from '@/lib/razorpay'
+import { createShipmentForOrder } from '@/lib/shiprocket'
 
 function getMeta(order: { meta_data?: { key: string; value: string }[] }, key: string) {
   return order.meta_data?.find((item) => item.key === key)?.value
@@ -55,6 +56,15 @@ export async function POST(req: NextRequest) {
           { key: '_razorpay_payment_id', value: paymentId },
           { key: '_elite_payment_owner', value: sessionEmail },
         ],
+      })
+      // Shiprocket booking runs after the response — it can take a couple of
+      // seconds and must not delay the customer's confirmation.
+      after(async () => {
+        try {
+          await createShipmentForOrder(orderId)
+        } catch (error) {
+          console.error(`Shiprocket shipment failed for order ${orderId}:`, error)
+        }
       })
     }
 

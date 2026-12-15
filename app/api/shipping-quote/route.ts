@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { getProductById } from '@/lib/woocommerce'
-import { calculateShipping, getShippingZone, itemWeightKg, ZONE_LABELS } from '@/lib/shipping'
+import { getDeliveryCharge, getShippingZone, itemWeightKg, ZONE_LABELS } from '@/lib/shipping'
 
 export async function POST(request: NextRequest) {
   try {
@@ -8,6 +8,7 @@ export async function POST(request: NextRequest) {
     const cart = Array.isArray(body.cart) ? body.cart : []
     const state = typeof body.state === 'string' ? body.state : ''
     const postcode = typeof body.postcode === 'string' ? body.postcode : ''
+    const cod = body.paymentMethod === 'cod'
 
     if (cart.length === 0 || cart.length > 50) {
       return NextResponse.json({ error: 'Your cart is invalid' }, { status: 400 })
@@ -28,14 +29,17 @@ export async function POST(request: NextRequest) {
     }
 
     const zone = getShippingZone(state, postcode)
-    const { courier, packaging, total } = calculateShipping()
+    const charge = await getDeliveryCharge(postcode, weightKg, cod)
     return NextResponse.json({
       zone,
       zoneLabel: ZONE_LABELS[zone],
       weightKg: Number(weightKg.toFixed(3)),
-      courier,
-      packaging,
-      charge: total,
+      courier: charge.courier,
+      packaging: charge.packaging,
+      charge: charge.total,
+      courierName: charge.courierName,
+      etaDays: charge.etaDays,
+      liveRate: charge.live,
     })
   } catch (error) {
     console.error('Shipping quote error:', error)
