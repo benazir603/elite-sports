@@ -21,6 +21,8 @@ export interface WooCommerceVariation {
   sale_price: string
   stock_status: string
   stock_quantity: number | null
+  weight?: string
+  dimensions?: { length: string; width: string; height: string }
   image: { id: number; src: string; alt: string } | null
   attributes: { id: number; name: string; option: string }[]
 }

@@ -6,7 +6,7 @@ import { fetchStock, releaseReservation, releaseStaleReservations } from '@/lib/
 import { resolveStock, stockMessage } from '@/lib/stock'
 import { createRazorpayOrder } from '@/lib/razorpay'
 import { createShipmentForOrder } from '@/lib/shiprocket'
-import { getDeliveryCharge, getShippingZone, itemWeightKg, ZONE_LABELS } from '@/lib/shipping'
+import { computeParcel, getDeliveryCharge, getShippingZone, itemWeightKg, ZONE_LABELS } from '@/lib/shipping'
 
 const MAX_CART_ITEMS = 50
 const MAX_QUANTITY = 20
@@ -122,7 +122,7 @@ export async function POST(request: NextRequest) {
       if (!stock.purchasable || item.quantity > available) {
         throw new StockConflictError(stockMessage(stock.purchasable ? available : 0), stock.name)
       }
-      return { item, product, price: stock.price }
+      return { item, product, variation, price: stock.price }
     }))
     const lineItems = purchasableItems.map(({ item, price }: { item: { productId: number; variationId?: number; quantity: number }; price: number }) => {
       const total = (price * item.quantity).toFixed(2)
@@ -164,12 +164,16 @@ export async function POST(request: NextRequest) {
       country: customer.country,
     }
 
-    const totalWeightKg = purchasableItems.reduce(
-      (sum, { item, product }) => sum + itemWeightKg(product.weight) * item.quantity,
-      0
-    )
+    // Parcel from each item's Woo dims (variation first, then product);
+    // missing dims fall back to the env parcel. Quoted at the billed
+    // weight = max(actual, volumetric) so the courier can't surprise us.
+    const parcel = computeParcel(purchasableItems.map(({ item, product, variation }) => ({
+      quantity: item.quantity,
+      weightKg: itemWeightKg(variation?.weight || product.weight),
+      dimensions: variation?.dimensions || product.dimensions,
+    })))
     const shippingZone = getShippingZone(customer.state, customer.postcode)
-    const deliveryCharge = isPickup ? null : await getDeliveryCharge(customer.postcode, totalWeightKg, isCod)
+    const deliveryCharge = isPickup ? null : await getDeliveryCharge(customer.postcode, parcel.billedKg, isCod)
     const shippingCharge = deliveryCharge?.total ?? 0
 
     // 'on-hold' makes WooCommerce decrement stock immediately — that is the
@@ -199,7 +203,11 @@ export async function POST(request: NextRequest) {
         { key: '_elite_payment_method', value: isCod ? 'cod' : 'razorpay' },
         ...(isPickup ? [] : [
           { key: '_elite_shipping_zone', value: shippingZone },
-          { key: '_elite_shipping_weight_kg', value: totalWeightKg.toFixed(3) },
+          { key: '_elite_shipping_weight_kg', value: parcel.weightKg.toFixed(3) },
+          { key: '_elite_billed_weight_kg', value: parcel.billedKg.toFixed(3) },
+          { key: '_elite_parcel_length', value: String(parcel.length) },
+          { key: '_elite_parcel_breadth', value: String(parcel.breadth) },
+          { key: '_elite_parcel_height', value: String(parcel.height) },
         ]),
       ],
     })

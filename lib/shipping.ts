@@ -61,3 +61,64 @@ export function itemWeightKg(productWeight: string | number | null | undefined):
   const weight = Number(productWeight)
   return Number.isFinite(weight) && weight > 0 ? weight : DEFAULT_ITEM_WEIGHT_KG
 }
+
+export interface ProductDimensions {
+  length?: string | number | null
+  width?: string | number | null
+  height?: string | number | null
+}
+
+export interface ParcelSpec {
+  length: number
+  breadth: number
+  height: number
+  weightKg: number
+  volumetricKg: number
+  billedKg: number
+}
+
+export const VOLUMETRIC_DIVISOR = 5000
+
+function cm(value: string | number | null | undefined): number {
+  const n = Number(value)
+  return Number.isFinite(n) && n > 0 ? n : 0
+}
+
+/**
+ * Computes the parcel for a set of items: longest length, widest breadth,
+ * stacked heights. Items without Woo dimensions use the env defaults
+ * (70x10x10 = 1.4 kg volumetric). billedKg is what the courier will
+ * charge for: max(actual weight, volumetric weight).
+ */
+export function computeParcel(
+  items: { quantity: number; weightKg: number; dimensions?: ProductDimensions | null }[]
+): ParcelSpec {
+  const fallbackL = Number(process.env.SHIPROCKET_PARCEL_LENGTH) || 70
+  const fallbackB = Number(process.env.SHIPROCKET_PARCEL_BREADTH) || 10
+  const fallbackH = Number(process.env.SHIPROCKET_PARCEL_HEIGHT) || 10
+
+  let length = 0
+  let breadth = 0
+  let height = 0
+  let weightKg = 0
+
+  for (const item of items) {
+    const l = cm(item.dimensions?.length) || fallbackL
+    const b = cm(item.dimensions?.width) || fallbackB
+    const h = cm(item.dimensions?.height) || fallbackH
+    length = Math.max(length, l)
+    breadth = Math.max(breadth, b)
+    height += h * item.quantity
+    weightKg += item.weightKg * item.quantity
+  }
+
+  const volumetricKg = (length * breadth * height) / VOLUMETRIC_DIVISOR
+  return {
+    length,
+    breadth,
+    height,
+    weightKg,
+    volumetricKg: Number(volumetricKg.toFixed(3)),
+    billedKg: Number(Math.max(weightKg, volumetricKg, 0.1).toFixed(3)),
+  }
+}

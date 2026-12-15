@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { getProductById } from '@/lib/woocommerce'
-import { getDeliveryCharge, getShippingZone, itemWeightKg, ZONE_LABELS } from '@/lib/shipping'
+import { computeParcel, getDeliveryCharge, getShippingZone, itemWeightKg, ZONE_LABELS } from '@/lib/shipping'
 
 export async function POST(request: NextRequest) {
   try {
@@ -17,7 +17,7 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: 'Enter your state and 6-digit PIN code' }, { status: 400 })
     }
 
-    let weightKg = 0
+    const parcelItems = []
     for (const item of cart) {
       const productId = Number(item?.id)
       const quantity = Number(item?.qty)
@@ -25,15 +25,16 @@ export async function POST(request: NextRequest) {
         return NextResponse.json({ error: 'Your cart is invalid' }, { status: 400 })
       }
       const product = await getProductById(productId, true)
-      weightKg += itemWeightKg(product?.weight) * quantity
+      parcelItems.push({ quantity, weightKg: itemWeightKg(product?.weight), dimensions: product?.dimensions })
     }
 
     const zone = getShippingZone(state, postcode)
-    const charge = await getDeliveryCharge(postcode, weightKg, cod)
+    const parcel = computeParcel(parcelItems)
+    const charge = await getDeliveryCharge(postcode, parcel.billedKg, cod)
     return NextResponse.json({
       zone,
       zoneLabel: ZONE_LABELS[zone],
-      weightKg: Number(weightKg.toFixed(3)),
+      weightKg: parcel.billedKg,
       courier: charge.courier,
       packaging: charge.packaging,
       charge: charge.total,

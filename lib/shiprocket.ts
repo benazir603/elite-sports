@@ -83,7 +83,17 @@ export async function createShipmentForOrder(orderId: number) {
   }
 
   const shippingAddr = order.shipping && order.shipping.address_1 ? order.shipping : order.billing
-  const weight = Math.max(Number(meta(order, '_elite_shipping_weight_kg')) || 0, 0) || DEFAULT_WEIGHT_KG
+  // Parcel dims + billed weight stored at order creation (real Woo product
+  // dims). Fall back to env defaults for legacy orders without them.
+  const actualWeight = Math.max(Number(meta(order, '_elite_shipping_weight_kg')) || 0, 0) || DEFAULT_WEIGHT_KG
+  const parcelL = Number(meta(order, '_elite_parcel_length')) || PARCEL_LENGTH
+  const parcelB = Number(meta(order, '_elite_parcel_breadth')) || PARCEL_BREADTH
+  const parcelH = Number(meta(order, '_elite_parcel_height')) || PARCEL_HEIGHT
+  const weight = Math.max(
+    Number(meta(order, '_elite_billed_weight_kg')) || 0,
+    actualWeight,
+    (parcelL * parcelB * parcelH) / 5000
+  )
   const isCod = meta(order, '_elite_payment_method') === 'cod'
   // Book with the cheapest courier for the lane — the same one the customer
   // was quoted at checkout.
@@ -137,10 +147,10 @@ export async function createShipmentForOrder(orderId: number) {
         order_items: orderItems,
         payment_method: isCod ? 'COD' : 'Prepaid',
         sub_total: order.total,
-        length: PARCEL_LENGTH,
-        breadth: PARCEL_BREADTH,
-        height: PARCEL_HEIGHT,
-        weight,
+        length: parcelL,
+        breadth: parcelB,
+        height: parcelH,
+        weight: Number(weight.toFixed(3)),
       }),
     }
   )
