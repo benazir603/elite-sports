@@ -25,6 +25,7 @@ export default function CheckoutPage() {
   const [fulfilment, setFulfilment] = useState<'delivery' | 'pickup'>('delivery')
   const [shippingQuote, setShippingQuote] = useState<{ charge: number; courier: number; packaging: number; zoneLabel: string; courierName?: string; etaDays?: string } | null>(null)
   const [paymentMethod, setPaymentMethod] = useState<'razorpay' | 'cod'>('razorpay')
+  const [codConfirmOpen, setCodConfirmOpen] = useState(false)
   const { data: session, status } = useSession()
   const checkoutTracked = useRef(false)
 
@@ -137,9 +138,19 @@ export default function CheckoutPage() {
     setForm((prev) => ({ ...prev, [key]: value }))
   }
 
-  async function handleSubmit(e: React.FormEvent) {
+  function handleSubmit(e: React.FormEvent) {
     e.preventDefault()
     if (cart.length === 0) return
+    if (paymentMethod === 'cod' && fulfilment === 'delivery') {
+      setCodConfirmOpen(true)
+      return
+    }
+    void placeOrder()
+  }
+
+  async function placeOrder() {
+    if (cart.length === 0) return
+    setCodConfirmOpen(false)
     setLoading(true)
     setError('')
     try {
@@ -546,6 +557,35 @@ export default function CheckoutPage() {
           </div>
         </div>
       </main>
+      {codConfirmOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 px-4">
+          <div className="w-full max-w-md bg-white rounded-2xl shadow-xl p-6">
+            <h2 className="text-lg font-black mb-2">Confirm Cash on Delivery</h2>
+            <p className="text-sm text-gray-600 mb-1">
+              You are about to place this order with <span className="font-semibold">Cash on Delivery</span>.
+            </p>
+            <p className="text-sm text-gray-600 mb-4">
+              Please keep <span className="font-semibold text-gray-900">{formatMoney(cartTotal + (shippingQuote?.charge || 0))}</span> ready in cash when the courier arrives. Orders refused at delivery may affect COD availability on future orders.
+            </p>
+            <div className="flex gap-3">
+              <button
+                type="button"
+                onClick={() => setCodConfirmOpen(false)}
+                className="flex-1 border border-gray-300 hover:border-red-600 text-gray-700 font-bold py-3 rounded-full transition"
+              >
+                Go Back
+              </button>
+              <button
+                type="button"
+                onClick={() => void placeOrder()}
+                className="flex-1 bg-black hover:bg-red-600 text-white font-bold py-3 rounded-full transition"
+              >
+                Confirm Order
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </>
   )
 }
