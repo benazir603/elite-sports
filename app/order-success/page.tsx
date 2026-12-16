@@ -2,7 +2,7 @@
 
 import { useSearchParams } from 'next/navigation'
 import Link from 'next/link'
-import { Suspense, useEffect } from 'react'
+import { Suspense, useEffect, useState } from 'react'
 import { useSession } from 'next-auth/react'
 import Header from '../components/Header'
 import { useCart } from '../components/CartProvider'
@@ -13,13 +13,22 @@ function SuccessContent() {
   const orderId = searchParams.get('orderId')
   const { data: session } = useSession()
   const { clearCart } = useCart()
+  const [deliveryEta, setDeliveryEta] = useState('')
 
   useEffect(() => {
     if (orderId) {
       trackEvent('purchase', { transaction_id: orderId, currency: 'INR' })
+      fetch(`/api/track-order?id=${encodeURIComponent(orderId)}`)
+        .then((res) => (res.ok ? res.json() : null))
+        .then((data) => setDeliveryEta(String(data?.delivery_eta || '')))
+        .catch(() => {})
     }
     clearCart()
   }, [clearCart, orderId])
+
+  const etaLabel = deliveryEta
+    ? new Date(deliveryEta).toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'long' })
+    : ''
 
   return (
     <>
@@ -35,8 +44,14 @@ function SuccessContent() {
           <p className="text-gray-600 mb-6">Thank you for your order.</p>
 
           {orderId && (
-            <p className="text-sm text-gray-500 mb-6">
+            <p className={`text-sm text-gray-500 ${etaLabel ? 'mb-2' : 'mb-6'}`}>
               Order ID: <span className="font-bold text-gray-900">#{orderId}</span>
+            </p>
+          )}
+
+          {etaLabel && (
+            <p className="text-sm text-green-700 font-semibold mb-6">
+              Estimated delivery: {etaLabel}
             </p>
           )}
 

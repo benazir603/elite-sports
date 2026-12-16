@@ -36,6 +36,15 @@ function clean(value: unknown, maxLength: number) {
   return typeof value === 'string' ? value.trim().slice(0, maxLength) : ''
 }
 
+/** Order date + Shiprocket ETA days → ISO date, for display on tracking/success pages. */
+function estimatedDeliveryDate(etaDays: string): string {
+  const days = Number.parseInt(etaDays, 10)
+  if (!Number.isFinite(days)) return ''
+  const date = new Date()
+  date.setDate(date.getDate() + days)
+  return date.toISOString().slice(0, 10)
+}
+
 function parseCustomer(value: unknown, sessionEmail: string, isPickup: boolean): CheckoutCustomer | null {
   if (!value || typeof value !== 'object') return null
   const input = value as Record<string, unknown>
@@ -208,6 +217,7 @@ export async function POST(request: NextRequest) {
           { key: '_elite_parcel_length', value: String(parcel.length) },
           { key: '_elite_parcel_breadth', value: String(parcel.breadth) },
           { key: '_elite_parcel_height', value: String(parcel.height) },
+          ...(deliveryCharge?.etaDays ? [{ key: '_elite_delivery_estimate', value: estimatedDeliveryDate(deliveryCharge.etaDays) }] : []),
         ]),
       ],
     })

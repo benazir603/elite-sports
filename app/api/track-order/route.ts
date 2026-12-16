@@ -47,7 +47,7 @@ export async function GET(request: NextRequest) {
         const raw = String(live?.status || meta.delivery_status || '')
         return /^\d+$/.test(raw) ? SHIPROCKET_WEBHOOK_STATUSES[Number(raw)] || raw : raw
       })(),
-      delivery_eta: live?.eta || '',
+      delivery_eta: live?.eta || String(meta._elite_delivery_estimate || meta.delivery_eta || ''),
       tracking_scans: live?.scans || [],
       fulfilment,
       shipping: order.shipping,

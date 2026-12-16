@@ -134,6 +134,14 @@ export default function CheckoutPage() {
     return '₹' + amount.toFixed(2).replace(/\B(?=(\d{3})+(?!\d))/g, ',')
   }
 
+  function estimatedDelivery(etaDays?: string): string {
+    const days = Number.parseInt(etaDays || '', 10)
+    if (!Number.isFinite(days)) return ''
+    const date = new Date()
+    date.setDate(date.getDate() + days)
+    return date.toLocaleDateString('en-IN', { weekday: 'short', day: 'numeric', month: 'short' })
+  }
+
   function updateField(key: keyof typeof form, value: string) {
     setForm((prev) => ({ ...prev, [key]: value }))
   }
@@ -543,6 +551,12 @@ export default function CheckoutPage() {
                       {shippingQuote.courierName ? ` · ${shippingQuote.courierName}` : ''}
                       {shippingQuote.etaDays ? ` · ~${shippingQuote.etaDays} day${shippingQuote.etaDays === '1' ? '' : 's'}` : ''}
                     </p>
+                  )}
+                  {fulfilment === 'delivery' && estimatedDelivery(shippingQuote?.etaDays) && (
+                    <div className="flex justify-between text-sm text-green-700 font-semibold">
+                      <span>Estimated delivery</span>
+                      <span>{estimatedDelivery(shippingQuote?.etaDays)}</span>
+                    </div>
                   )}
                   <div className="flex justify-between text-lg font-black pt-1">
                     <span>Total</span>
